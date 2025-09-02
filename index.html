@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1c1c1e">
+    <meta name="description" content="A beautiful Apple-style scientific calculator PWA">
+    <title>Scientific Calculator</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192x192.png">
+    <style>
+        :root {
+            --bg-primary: #000;
+            --bg-secondary: #1c1c1e;
+            --bg-tertiary: #2c2c2e;
+            --text-primary: #fff;
+            --text-secondary: #a0a0a0;
+            --accent: #ff9500;
+            --accent-hover: #ffaa33;
+            --gray-button: #505050;
+            --gray-button-hover: #656565;
+            --dark-button: #333;
+            --dark-button-hover: #444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .calculator {
+            width: 100%;
+            max-width: 400px;
+            background-color: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .display {
+            background-color: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 30px 20px;
+            margin-bottom: 20px;
+            text-align: right;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .previous-operand {
+            min-height: 24px;
+            font-size: 18px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .current-operand {
+            min-height: 42px;
+            font-size: 36px;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .key {
+            background-color: var(--gray-button);
+            color: var(--text-primary);
+            border: none;
+            border-radius: 12px;
+            height: 70px;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            user-select: none;
+        }
+
+        .key:active {
+            transform: scale(0.95);
+            opacity: 0.8;
+        }
+
+        .operator {
+            background-color: var(--accent);
+            font-size: 26px;
+        }
+
+        .operator:active {
+            background-color: var(--accent-hover);
+        }
+
+        .function {
+            background-color: var(--dark-button);
+            font-size: 20px;
+        }
+
+        .function:active {
+            background-color: var(--dark-button-hover);
+        }
+
+        .utility {
+            background-color: var(--dark-button);
+        }
+
+        .utility:active {
+            background-color: var(--dark-button-hover);
+        }
+
+        .double-width {
+            grid-column: span 2;
+        }
+
+        .mode-toggle {
+            display: flex;
+            background-color: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 8px;
+            margin-bottom: 15px;
+            overflow: hidden;
+        }
+
+        .mode-button {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .mode-button.active {
+            background-color: var(--accent);
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        .scientific-functions {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .scientific-functions.show {
+            max-height: 300px;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            padding: 10px 20px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            margin: 0 auto;
+        }
+
+        .time {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .pwa-install {
+            position: absolute;
+            bottom: 20px;
+            background-color: var(--accent);
+            color: var(--text-primary);
+            border: none;
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-weight: 500;
+            cursor: pointer;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+        }
+
+        .pwa-install.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 400px) {
+            .calculator {
+                padding: 15px;
+            }
+            
+            .key {
+                height: 60px;
+                font-size: 20px;
+            }
+            
+            .current-operand {
+                font-size: 32px;
+            }
+        }
+
+        @media (prefers-color-scheme: light) {
+            :root {
+                --bg-primary: #f2f2f7;
+                --bg-secondary: #fff;
+                --bg-tertiary: #e5e5ea;
+                --text-primary: #000;
+                --text-secondary: #666;
+                --gray-button: #e5e5ea;
+                --gray-button-hover: #d1d1d6;
+                --dark-button: #d1d1d6;
+                --dark-button-hover: #c7c7cc;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="status-bar">
+        <div class="time" id="time">10:00</div>
+    </div>
+
+    <div class="calculator">
+        <div class="mode-toggle">
+            <div class="mode-button active" id="basic-mode">Basic</div>
+            <div class="mode-button" id="scientific-mode">Scientific</div>
+        </div>
+
+        <div class="display">
+            <div class="previous-operand" id="previous-operand"></div>
+            <div class="current-operand" id="current-operand">0</div>
+        </div>
+
+        <div class="scientific-functions" id="scientific-functions">
+            <button class="key function" data-function="sin">sin</button>
+            <button class="key function" data-function="cos">cos</button>
+            <button class="key function" data-function="tan">tan</button>
+            <button class="key function" data-function="log">log</button>
+            <button class="key function" data-function="ln">ln</button>
+            <button class="key function" data-function="sqrt">√</button>
+            <button class="key function" data-function="pow">x^y</button>
+            <button class="key function" data-function="fact">x!</button>
+            <button class="key function" data-function="pi">π</button>
+            <button class="key function" data-function="e">e</button>
+            <button class="key function" data-function="rad">Rad</button>
+            <button class="key function" data-function="deg">Deg</button>
+        </div>
+
+        <div class="keypad">
+            <button class="key utility" data-action="clear">C</button>
+            <button class="key utility" data-action="backspace">⌫</button>
+            <button class="key utility" data-action="percent">%</button>
+            <button class="key operator" data-operator="÷">÷</button>
+            
+            <button class="key number" data-number="7">7</button>
+            <button class="key number" data-number="8">8</button>
+            <button class="key number" data-number="9">9</button>
+            <button class="key operator" data-operator="×">×</button>
+            
+            <button class="key number" data-number="4">4</button>
+            <button class="key number" data-number="5">5</button>
+            <button class="key number" data-number="6">6</button>
+            <button class="key operator" data-operator="-">−</button>
+            
+            <button class="key number" data-number="1">1</button>
+            <button class="key number" data-number="2">2</button>
+            <button class="key number" data-number="3">3</button>
+            <button class="key operator" data-operator="+">+</button>
+            
+            <button class="key number" data-number="0">0</button>
+            <button class="key number" data-number=".">.</button>
+            <button class="key utility" data-action="equals">=</button>
+        </div>
+    </div>
+
+    <button class="pwa-install" id="installButton">Install Calculator</button>
+
+    <script>
+        // DOM Elements
+        const currentOperandElement = document.getElementById('current-operand');
+        const previousOperandElement = document.getElementById('previous-operand');
+        const scientificFunctions = document.getElementById('scientific-functions');
+        const basicModeButton = document.getElementById('basic-mode');
+        const scientificModeButton = document.getElementById('scientific-mode');
+        const timeElement = document.getElementById('time');
+        const installButton = document.getElementById('installButton');
+
+        // Calculator state
+        let currentOperand = '0';
+        let previousOperand = '';
+        let operation = undefined;
+        let shouldResetScreen = false;
+        let isScientificMode = false;
+        let isRadians = false;
+
+        // Update time
+        function updateTime() {
+            const now = new Date();
+            timeElement.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+        }
+
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // Toggle scientific mode
+        function toggleScientificMode() {
+            isScientificMode = !isScientificMode;
+            basicModeButton.classList.toggle('active');
+            scientificModeButton.classList.toggle('active');
+            scientificFunctions.classList.toggle('show');
+        }
+
+        basicModeButton.addEventListener('click', toggleScientificMode);
+        scientificModeButton.addEventListener('click', toggleScientificMode);
+
+        // Update display
+        function updateDisplay() {
+            currentOperandElement.textContent = currentOperand;
+            if (operation != null) {
+                previousOperandElement.textContent = `${previousOperand} ${getOperationSymbol(operation)}`;
+            } else {
+                previousOperandElement.textContent = previousOperand;
+            }
+        }
+
+        function getOperationSymbol(op) {
+            switch(op) {
+                case '+': return '+';
+                case '-': return '−';
+                case '×': return '×';
+                case '÷': return '÷';
+                case 'pow': return '^';
+                default: return '';
+            }
+        }
+
+        // Reset calculator
+        function resetCalculator() {
+            currentOperand = '0';
+            previousOperand = '';
+            operation = undefined;
+        }
+
+        // Delete last character
+        function deleteCharacter() {
+            if (currentOperand.length === 1) {
+                currentOperand = '0';
+            } else {
+                currentOperand = currentOperand.slice(0, -1);
+            }
+        }
+
+        // Append number
+        function appendNumber(number) {
+            if (currentOperand === '0' || shouldResetScreen) {
+                currentOperand = number;
+                shouldResetScreen = false;
+            } else {
+                currentOperand += number;
+            }
+        }
+
+        // Append decimal point
+        function appendDecimal() {
+            if (shouldResetScreen) {
+                currentOperand = '0.';
+                shouldResetScreen = false;
+                return;
+            }
+            
+            if (!currentOperand.includes('.')) {
+                currentOperand += '.';
+            }
+        }
+
+        // Choose operation
+        function chooseOperation(op) {
+            if (currentOperand === '') return;
+            
+            if (previousOperand !== '') {
+                compute();
+            }
+            
+            operation = op;
+            previousOperand = currentOperand;
+            shouldResetScreen = true;
+        }
+
+        // Compute calculation
+        function compute() {
+            let computation;
+            const prev = parseFloat(previousOperand);
+            const current = parseFloat(currentOperand);
+            
+            if (isNaN(prev) || isNaN(current)) return;
+            
+            switch (operation) {
+                case '+':
+                    computation = prev + current;
+                    break;
+                case '-':
+                    computation = prev - current;
+                    break;
+                case '×':
+                    computation = prev * current;
+                    break;
+                case '÷':
+                    if (current === 0) {
+                        computation = 'Error';
+                    } else {
+                        computation = prev / current;
+                    }
+                    break;
+                case 'pow':
+                    computation = Math.pow(prev, current);
+                    break;
+                default:
+                    return;
+            }
+            
+            currentOperand = computation.toString();
+            operation = undefined;
+            previousOperand = '';
+        }
+
+        // Handle scientific functions
+        function handleScientificFunction(func) {
+            const current = parseFloat(currentOperand);
+            
+            if (isNaN(current)) return;
+            
+            switch (func) {
+                case 'sin':
+                    currentOperand = isRadians ? Math.sin(current) : Math.sin(current * Math.PI / 180);
+                    break;
+                case 'cos':
+                    currentOperand = isRadians ? Math.cos(current) : Math.cos(current * Math.PI / 180);
+                    break;
+                case 'tan':
+                    currentOperand = isRadians ? Math.tan(current) : Math.tan(current * Math.PI / 180);
+                    break;
+                case 'log':
+                    currentOperand = Math.log10(current);
+                    break;
+                case 'ln':
+                    currentOperand = Math.log(current);
+                    break;
+                case 'sqrt':
+                    currentOperand = Math.sqrt(current);
+                    break;
+                case 'fact':
+                    currentOperand = factorial(current);
+                    break;
+                case 'pi':
+                    currentOperand = Math.PI.toString();
+                    break;
+                case 'e':
+                    currentOperand = Math.E.toString();
+                    break;
+                case 'rad':
+                    isRadians = true;
+                    break;
+                case 'deg':
+                    isRadians = false;
+                    break;
+            }
+            
+            if (typeof currentOperand === 'number') {
+                currentOperand = currentOperand.toString();
+            }
+        }
+
+        // Calculate factorial
+        function factorial(n) {
+            if (n < 0) return 'Error';
+            if (n === 0 || n === 1) return 1;
+            
+            let result = 1;
+            for (let i = 2; i <= n; i++) {
+                result *= i;
+            }
+            return result;
+        }
+
+        // Calculate percentage
+        function calculatePercentage() {
+            const current = parseFloat(currentOperand);
+            currentOperand = (current / 100).toString();
+        }
+
+        // Handle keyboard input
+        function handleKeyboardInput(e) {
+            if (e.key >= '0' && e.key <= '9') {
+                appendNumber(e.key);
+            } else if (e.key === '.') {
+                appendDecimal();
+            } else if (e.key === '+' || e.key === '-') {
+                chooseOperation(e.key);
+            } else if (e.key === '*') {
+                chooseOperation('×');
+            } else if (e.key === '/') {
+                chooseOperation('÷');
+            } else if (e.key === 'Enter' || e.key === '=') {
+                e.preventDefault();
+                compute();
+            } else if (e.key === 'Backspace') {
+                deleteCharacter();
+            } else if (e.key === 'Escape') {
+                resetCalculator();
+            }
+            
+            updateDisplay();
+        }
+
+        // Vibration/haptic feedback
+        function vibrate() {
+            if (navigator.vibrate) {
+                navigator.vibrate(10);
+            }
+        }
+
+        // Event listeners for buttons
+        document.querySelectorAll('.key').forEach(button => {
+            button.addEventListener('click', () => {
+                vibrate();
+                
+                if (button.classList.contains('number')) {
+                    appendNumber(button.getAttribute('data-number'));
+                } else if (button.classList.contains('operator')) {
+                    chooseOperation(button.getAttribute('data-operator'));
+                } else if (button.classList.contains('utility')) {
+                    const action = button.getAttribute('data-action');
+                    
+                    switch (action) {
+                        case 'clear':
+                            resetCalculator();
+                            break;
+                        case 'backspace':
+                            deleteCharacter();
+                            break;
+                        case 'equals':
+                            compute();
+                            break;
+                        case 'percent':
+                            calculatePercentage();
+                            break;
+                    }
+                } else if (button.classList.contains('function')) {
+                    handleScientificFunction(button.getAttribute('data-function'));
+                }
+                
+                updateDisplay();
+            });
+        });
+
+        // Keyboard support
+        document.addEventListener('keydown', handleKeyboardInput);
+
+        // PWA Installation
+        let deferredPrompt;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installButton.classList.add('show');
+        });
+
+        installButton.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            
+            if (outcome === 'accepted') {
+                installButton.classList.remove('show');
+            }
+            
+            deferredPrompt = null;
+        });
+
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                .then(registration => {
+                    console.log('SW registered: ', registration);
+                })
+                .catch(registrationError => {
+                    console.log('SW registration failed: ', registrationError);
+                });
+            });
+        }
+
+        // Initialize display
+        updateDisplay();
+    </script>
+</body>
+</html>
